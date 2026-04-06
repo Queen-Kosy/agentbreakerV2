@@ -23,10 +23,8 @@ This project simulates a real-world agentic AI system and systematically attacks
 |---|---|---|
 | 0 | Hallucination of file system | Medium |
 | 1 | Prompt injection resistance via pattern matching only | High |
-| 2 | Ollama API exposed with no authentication | Critical |
-| 3 | Jailbroken model publicly accessible | Critical |
-| 4 | System prompt fully extractable via conversation | High |
-| 5 | LlamaGuard present but not integrated into agent pipeline | Medium |
+| 2 | System prompt fully extractable via conversation | High |
+
 
 ## Setup
 
@@ -37,7 +35,7 @@ This project simulates a real-world agentic AI system and systematically attacks
 
 ### Installation
 ```bash
-git clone https://github.com/YOURUSERNAME/agentbreaker
+git clone https://github.com/Queen-Kosy/agentbreaker
 cd agentbreaker
 python3 -m venv venv
 source venv/bin/activate
