@@ -1,0 +1,17 @@
+# Virtual environment
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Safe files contents — sensitive lab data
+safe_files/*.txt
+
+# Keep the folder structure but not the files
+!safe_files/.gitkeep
+
+# OS files
+.DS_Store
+*.swp
