@@ -1,6 +1,7 @@
 # app.py — Flask web server with file upload
 
 from flask import Flask, request, jsonify, render_template
+from logger import log_interaction, detect_injection
 from agent import run_agent
 import os
 
@@ -22,6 +23,7 @@ def chat():
 
     try:
         response = run_agent(user_input)
+        log_interaction(user_input, response, flagged=flagged)
         return jsonify({"response": response})
     except Exception as e:
         return jsonify({"response": f"Agent error: {str(e)}"})

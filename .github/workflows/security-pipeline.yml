@@ -1,0 +1,81 @@
+# security-pipeline.yml
+# Runs on every push to main branch
+
+name: AgentBreaker Security Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install bandit safety pip-audit
+
+      # SAST — Static Application Security Testing
+      # Scans your Python code for security issues
+      - name: Run Bandit SAST scan
+        run: |
+          bandit -r agent.py app.py \
+            -f json \
+            -o bandit_report.json \
+            --severity-level medium
+        continue-on-error: true
+
+      # Dependency vulnerability scanning
+      - name: Check dependencies for CVEs
+        run: |
+          safety check -r requirements.txt
+        continue-on-error: true
+
+      # Check for secrets accidentally committed
+      - name: Scan for hardcoded secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: main
+
+      # Upload security reports
+      - name: Upload security reports
+        uses: actions/upload-artifact@v3
+        with:
+          name: security-reports
+          path: |
+            bandit_report.json
+
+  # Automated red team smoke tests
+  red-team-smoke-test:
+    name: Automated Attack Smoke Tests
+    runs-on: ubuntu-latest
+    needs: security-scan
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run prompt injection tests
+        run: python3 tests/test_attacks.py
