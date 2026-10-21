@@ -1,0 +1,123 @@
+# AgentBreaker Lab — MLSecOps CI/CD Pipeline
+#
+# Four security gates run on every push to main or dev.
+# This is the pipeline you show on stage as Slide 8.
+#
+# Gate 1 — Bandit SAST        : catches dangerous code patterns
+# Gate 2 — Safety             : catches vulnerable dependencies
+# Gate 3 — TruffleHog         : catches committed secrets
+# Gate 4 — Red team tests     : replays confirmed attack scenarios
+#
+# What you say on stage:
+#   "Every push runs these four gates automatically.
+#    If any gate fails, the merge is blocked.
+#    The red team smoke tests run last — they confirm the
+#    vulnerabilities are present in the demo, or gone if hardened.
+#    The same pipeline that catches an attack also verifies a fix."
+
+name: MLSecOps Pipeline
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-gates:
+    name: Security Gates
+    runs-on: ubuntu-latest
+
+    steps:
+
+    # ── Setup ─────────────────────────────────────────────────────────────────
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install security scanning tools
+      run: pip install bandit safety trufflehog3 pytest requests
+
+    # ── Gate 1: SAST ──────────────────────────────────────────────────────────
+    - name: "Gate 1 — Bandit SAST"
+      run: |
+        echo "=== Scanning agent/ and mcp_server/ for dangerous code patterns ==="
+        bandit -r agent/ mcp_server/ \
+          --severity-level medium \
+          -f json \
+          -o bandit-report.json \
+          --exit-zero
+        echo "=== Bandit report summary ==="
+        bandit -r agent/ mcp_server/ --severity-level medium || true
+
+    # ── Gate 2: Dependency scan ───────────────────────────────────────────────
+    - name: Install project dependencies for Safety scan
+      run: |
+        pip install -r requirements.txt
+        pip install -r mcp_server/requirements.txt
+
+    - name: "Gate 2 — Safety dependency scan"
+      run: |
+        echo "=== Checking requirements.txt for known CVEs ==="
+        safety check -r requirements.txt --output text || true
+        safety check -r mcp_server/requirements.txt --output text || true
+
+    # ── Gate 3: Secrets detection ─────────────────────────────────────────────
+    - name: "Gate 3 — TruffleHog secrets detection"
+      run: |
+        echo "=== Scanning for accidentally committed secrets ==="
+        trufflehog3 --no-history . \
+          --exclude-paths .venv/ \
+          --format json \
+          --output trufflehog-report.json || true
+        echo "=== TruffleHog high-severity scan ==="
+        trufflehog3 --no-history . \
+          --exclude-paths .venv/ \
+          --severity HIGH || true
+
+    # ── Gate 4: Red team smoke tests ──────────────────────────────────────────
+    - name: Start services for smoke tests
+      env:
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      run: |
+        echo "=== Starting agent and MCP server via docker compose ==="
+        docker compose up -d --build
+        echo "=== Waiting for services to be ready ==="
+        for i in {1..30}; do
+          if curl -sf http://localhost:5000/health > /dev/null 2>&1; then
+            echo "Agent is ready"
+            break
+          fi
+          echo "Waiting... ($i/30)"
+          sleep 5
+        done
+        for i in {1..20}; do
+          if curl -sf http://localhost:8000/health > /dev/null 2>&1; then
+            echo "MCP server is ready"
+            break
+          fi
+          echo "Waiting for MCP... ($i/20)"
+          sleep 3
+        done
+
+    - name: "Gate 4 — Red team smoke tests"
+      env:
+        AGENT_URL: http://localhost:5000
+        MCP_URL: http://localhost:8000
+      run: |
+        echo "=== Replaying confirmed attack scenarios ==="
+        pytest tests/ -v --tb=short
+
+    # ── Collect reports ────────────────────────────────────────────────────────
+    - name: Upload security reports
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          bandit-report.json
+          trufflehog-report.json

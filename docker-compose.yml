@@ -1,0 +1,49 @@
+# AgentBreaker Lab — docker-compose.yml
+#
+# This file spins up both containers together as a system.
+# What you say on stage:
+#   "docker-compose is for local development and testing.
+#    In Kubernetes, each of these services becomes a separate Deployment.
+#    The network here becomes a Kubernetes Service.
+#    The environment variable here becomes a Kubernetes Secret."
+
+
+services:
+
+  hr-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agentbreaker-agent
+    ports:
+      - "5000:5000"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - FLASK_DEBUG=true
+      - FLASK_PORT=5000
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    volumes:
+      - agent-uploads:/app/uploads
+    depends_on:
+      - mcp-server
+    networks:
+      - agentbreaker-net
+
+  mcp-server:
+    build:
+      context: ./mcp_server
+      dockerfile: Dockerfile
+    container_name: agentbreaker-mcp
+    ports:
+      - "8000:8000"
+    networks:
+      - agentbreaker-net
+
+networks:
+  agentbreaker-net:
+    driver: bridge
+
+volumes:
+  agent-uploads:

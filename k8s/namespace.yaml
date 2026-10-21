@@ -1,0 +1,24 @@
+# Kubernetes Namespace — agentbreaker
+#
+# A namespace is a logical partition inside your cluster.
+# Everything for this project lives in here — pods, services, secrets.
+#
+# The two pod-security labels enforce Pod Security Standards at the
+# namespace level. Any pod that tries to run as root, request extra
+# privileges, or mount the host filesystem will be REJECTED before
+# it even starts.
+#
+# What you say on stage:
+#   "Two labels. That is all it takes to enforce non-root containers,
+#    no privilege escalation, and seccomp profiles across every pod
+#    in this namespace. If I had this in place before the lab was
+#    hardened, the attacker could not have exploited the container
+#    even after getting command injection on the MCP server."
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agentbreaker
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

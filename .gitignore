@@ -15,3 +15,12 @@ safe_files/*.txt
 # OS files
 .DS_Store
 *.swp
+
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+uploads/
+*.log
+.DS_Store

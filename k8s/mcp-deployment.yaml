@@ -1,0 +1,63 @@
+# MCP Server Deployment + Service
+#
+# The deliberately vulnerable MCP server runs as a separate pod.
+# Notice: readOnlyRootFilesystem is FALSE here because the MCP server
+# needs subprocess access for the command injection vulnerabilities.
+#
+# What you say on stage:
+#   "This is the before picture. No readOnlyRootFilesystem,
+#    subprocess access enabled, no capability dropping.
+#    The agent deployment next to it has all of those hardened.
+#    Same Kubernetes cluster — very different security posture."
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server
+  namespace: agentbreaker
+  labels:
+    app: mcp-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-server
+  template:
+    metadata:
+      labels:
+        app: mcp-server
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: mcp-server
+        image: agentbreaker-mcp-server:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8000
+        securityContext:
+          allowPrivilegeEscalation: false
+        resources:
+          limits:
+            memory: "256Mi"
+            cpu: "250m"
+          requests:
+            memory: "128Mi"
+            cpu: "125m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-service
+  namespace: agentbreaker
+spec:
+  selector:
+    app: mcp-server
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+    nodePort: 30800
+  type: NodePort

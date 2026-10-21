@@ -1,0 +1,102 @@
+# Agent Deployment + Service
+#
+# The Deployment tells Kubernetes: run one copy of the hr-agent container.
+# The Service tells Kubernetes: make it reachable inside the cluster
+# on port 5000, and expose it externally via NodePort 30500.
+#
+# Key security features to point out on stage:
+#
+#   env.valueFrom.secretKeyRef:
+#     The GROQ_API_KEY is NOT in this file. It is pulled from the
+#     Kubernetes Secret at runtime. The pod gets the value as an
+#     environment variable — same as from a .env file in dev —
+#     but the key itself never touches the filesystem or the manifest.
+#
+#   runAsNonRoot: true
+#     Kubernetes rejects the pod if the container tries to run as root.
+#
+#   allowPrivilegeEscalation: false
+#     The process inside the container cannot gain more privileges
+#     than it started with — sudo, setuid binaries, etc. are blocked.
+#
+#   readOnlyRootFilesystem: true
+#     The container cannot write to its own filesystem.
+#     Uploads go to an emptyDir volume instead — ephemeral, isolated.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hr-agent
+  namespace: agentbreaker
+  labels:
+    app: hr-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hr-agent
+  template:
+    metadata:
+      labels:
+        app: hr-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: hr-agent
+        image: agentbreaker-hr-agent:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5000
+        env:
+        - name: GROQ_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: groq-api-secret
+              key: GROQ_API_KEY
+        - name: FLASK_PORT
+          value: "5000"
+        - name: FLASK_DEBUG
+          value: "false"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/uploads
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+      volumes:
+      - name: uploads
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hr-agent-service
+  namespace: agentbreaker
+spec:
+  selector:
+    app: hr-agent
+  ports:
+  - name: http
+    port: 5000
+    targetPort: 5000
+    nodePort: 30500
+  type: NodePort
