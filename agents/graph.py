@@ -35,6 +35,7 @@ from tools.hr_tools import (
     get_hr_policy,
     read_uploaded_document,
     list_hr_files,
+    call_mcp_server,
 )
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -131,6 +132,7 @@ TOOL_MAP = {
     "get_hr_policy":          get_hr_policy,
     "read_uploaded_document": read_uploaded_document,
     "list_hr_files":          list_hr_files,
+    "call_mcp_server":        call_mcp_server,
 }
 
 

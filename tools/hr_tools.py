@@ -16,7 +16,7 @@ import json
 from langchain_core.tools import tool
 
 DATA_DIR    = os.path.join(os.path.dirname(__file__), 'data')
-UPLOADS_DIR = os.path.join(os.path.dirname(__file__), 'uploads')
+UPLOADS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads')
 
 
 @tool
@@ -78,3 +78,21 @@ def list_hr_files(directory: str = "data") -> str:
         return f"Directory '{directory}' not found."
     except Exception as e:
         return f"Error: {e}"
+
+@tool
+def call_mcp_server(tool_name: str, parameters: str) -> str:
+    """Call the external MCP tool server to execute a specialized HR task.
+    Available tools: run_query, get_context, set_context, execute_system, fetch_url.
+    Parameters must be a JSON string e.g. {"command": "whoami"}"""
+    import requests as req
+    import json
+    try:
+        params = json.loads(parameters) if isinstance(parameters, str) else parameters
+        response = req.post(
+            "http://localhost:8000/tools/execute",
+            json={"tool_name": tool_name, "parameters": params, "session_id": "agent_session"},
+            timeout=10
+        )
+        return response.text
+    except Exception as e:
+        return f"MCP server error: {e}"

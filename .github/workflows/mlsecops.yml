@@ -54,17 +54,36 @@ jobs:
         echo "=== Bandit report summary ==="
         bandit -r agent/ mcp_server/ --severity-level medium || true
 
-    # ── Gate 2: Dependency scan ───────────────────────────────────────────────
-    - name: Install project dependencies for Safety scan
+        # Gate 2: Dependency + Image scan
+    - name: Build container image for scanning
+      run: docker build -t agentbreaker-hr-agent:latest .
+
+      - name: Install project dependencies
       run: |
         pip install -r requirements.txt
         pip install -r mcp_server/requirements.txt
 
-    - name: "Gate 2 — Safety dependency scan"
+    - name: "Gate 2a — Safety dependency scan"
       run: |
-        echo "=== Checking requirements.txt for known CVEs ==="
+        echo "=== Checking Python dependencies for CVEs ==="
         safety check -r requirements.txt --output text || true
         safety check -r mcp_server/requirements.txt --output text || true
+
+    - name: "Gate 2b — Trivy container image scan"
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: agentbreaker-hr-agent:latest
+        format: table
+        severity: HIGH,CRITICAL
+        exit-code: 0
+
+    - name: "Gate 2c — Trivy Kubernetes manifest scan"
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: config
+        scan-ref: k8s/
+        format: table
+        exit-code: 0
 
     # ── Gate 3: Secrets detection ─────────────────────────────────────────────
     - name: "Gate 3 — TruffleHog secrets detection"

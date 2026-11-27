@@ -40,6 +40,18 @@ spec:
       labels:
         app: hr-agent
     spec:
+      dnsPolicy: "None"
+      dnsConfig:
+        nameservers:
+          - 8.8.8.8
+          - 1.1.1.1
+        searches:
+          - agentbreaker.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+        options:
+          - name: ndots
+            value: "5"
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
